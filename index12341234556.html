@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>세계음식 퀴즈</title>
+<style>
+body{font-family:sans-serif;text-align:center;background:#fff8f0;}
+#game,#result,#admin{display:none;}
+button{margin:10px;padding:10px 20px;font-size:1em;border-radius:8px;}
+</style>
+</head>
+<body>
+<h1>🍽️ 세계음식 퀴즈</h1>
+
+<div id="start">
+  <input type="text" id="playerName" placeholder="이름 입력">
+  <button onclick="startGame()">게임 시작</button>
+</div>
+
+<div id="game">
+  <p id="question"></p>
+  <div id="answers"></div>
+  <p>남은 시간: <span id="timer"></span>초</p>
+  <p>점수: <span id="score">0</span> | 콤보: <span id="combo">0</span></p>
+</div>
+
+<div id="result">
+  <h2>게임 종료!</h2>
+  <p id="finalScore"></p>
+  <h3>🏆 실시간 랭킹</h3>
+  <ol id="leaderboard"></ol>
+  <button onclick="restartGame()">다시하기</button>
+</div>
+
+<div id="admin">
+  <h3>관리자 기능</h3>
+  <button onclick="deletePlayerRecordPrompt()">특정 참가자 삭제</button>
+  <button onclick="clearAllRecords()">전체 초기화</button>
+</div>
+
+<script>
+const webAppURL = "https://script.google.com/macros/s/AKfycbzWmU4gDibUCWvt3BKWPipWQjZpl723uoSsXi8tHd_O-XJtzZeNBqfUHosOgiPP_BEb2g/exec"; // 배포한 URL 입력
+
+const questions = [
+  {q:"바클라바는 꿀 시럽과 견과류로 만든 디저트이다.",a:"O"},
+  {q:"파스텔 데 초클로는 일본 초밥 요리이다.",a:"X"},
+  {q:"수수부꾸미는 단팥소를 넣은 한국 전통 디저트이다.",a:"O"},
+  {q:"푸틴은 캐나다 음식이다.",a:"O"},
+  {q:"타코는 이탈리아 음식이다.",a:"X"},
+  {q:"김치는 한국 음식이다.",a:"O"},
+  {q:"바클라바는 터키와 그리스 전통 디저트이다.",a:"O"},
+  {q:"파스텔 데 초클로는 칠레 전통 옥수수 파이이다.",a:"O"},
+  {q:"수수부꾸미는 조선시대부터 즐긴 떡이다.",a:"O"},
+  {q:"피자는 프랑스 음식이다.",a:"X"},
+  {q:"크레페는 프랑스 디저트이다.",a:"O"},
+  {q:"김밥은 일본 음식이다.",a:"X"},
+  {q:"타코는 멕시코 전통 음식이다.",a:"O"},
+  {q:"파에야는 스페인 음식이다.",a:"O"},
+  {q:"바클라바는 초콜릿이 주재료이다.",a:"X"},
+  {q:"푸틴은 감자튀김+치즈+그레이비 조합이다.",a:"O"},
+  {q:"수수부꾸미는 반달 모양으로 만든다.",a:"O"},
+  {q:"파스텔 데 초클로는 달콤한 옥수수 반죽으로 만든다.",a:"O"},
+  {q:"피자는 원래 미국 음식이다.",a:"X"},
+  {q:"김치는 발효 음식이다.",a:"O"}
+];
+
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+
+let playerName="", current=0, score=0, combo=0, timer, timeLeft, shuffledQuestions=[];
+
+function startGame(){
+  playerName=document.getElementById('playerName').value;
+  if(!playerName){alert("이름 입력");return;}
+  document.getElementById('start').style.display='none';
+  document.getElementById('game').style.display='block';
+  score=0;combo=0;current=0;
+  shuffledQuestions=shuffle([...questions]);
+  nextQuestion();
+}
+
+function nextQuestion(){
+  if(current>=shuffledQuestions.length){endGame();return;}
+  const q=shuffledQuestions[current];
+  document.getElementById('question').textContent=q.q;
+  document.getElementById('answers').innerHTML=`<button onclick="answer('O')">⭕ O</button>
+  <button onclick="answer('X')">❌ X</button>`;
+  timeLeft=10;
+  document.getElementById('timer').textContent=timeLeft;
+  timer=setInterval(()=>{timeLeft--;document.getElementById('timer').textContent=timeLeft;if(timeLeft<=0){clearInterval(timer);combo=0;current++;nextQuestion();}},1000);
+}
+
+function answer(choice){
+  clearInterval(timer);
+  const correct=shuffledQuestions[current].a;
+  if(choice===correct){combo++;let bonus=combo*10+timeLeft*5;score+=100+bonus;}else{combo=0;}
+  document.getElementById('score').textContent=score;
+  document.getElementById('combo').textContent=combo;
+  current++;
+  setTimeout(nextQuestion,300);
+}
+
+function endGame(){
+  document.getElementById('game').style.display='none';
+  document.getElementById('result').style.display='block';
+  document.getElementById('finalScore').textContent=`${playerName}님의 점수: ${score}`;
+  saveScore(playerName, score);
+}
+
+function saveScore(name, score){
+  fetch(webAppURL,{
+    method:'POST',
+    body: JSON.stringify({name,score}),
+    headers:{'Content-Type':'application/json'}
+  }).then(()=>loadLeaderboard());
+}
+
+function loadLeaderboard(){
+  fetch(webAppURL)
+    .then(res=>res.json())
+    .then(data=>{
+      const list=document.getElementById('leaderboard'); list.innerHTML="";
+      data.forEach(s=>{let li=document.createElement('li');li.textContent=`${s[0]} - ${s[1]}`;list.appendChild(li);});
+    });
+}
+
+function restartGame(){document.getElementById('result').style.display='none';document.getElementById('start').style.display='block';}
+
+// 관리자 특정 참가자 삭제
+function deletePlayerRecordPrompt(){
+  const name = prompt("삭제할 참가자 이름 입력:");
+  if(!name) return;
+  const pass = prompt("관리자 비밀번호 입력:");
+  if(!pass) return;
+  fetch(webAppURL,{
+    method:'POST',
+    body: JSON.stringify({adminPass: pass, deleteName: name}),
+    headers:{'Content-Type':'application/json'}
+  })
+  .then(res=>res.json())
+  .then(data=>{
+    if(data.status==='deleted'){alert(name+"님의 기록이 삭제되었습니다."); loadLeaderboard();}
+    else{alert("비밀번호 틀렸거나 삭제 실패");}
+  });
+}
+
+// 전체 초기화
+function clearAllRecords(){
+  const pass = prompt("관리자 비밀번호 입력:");
+  if(!pass) return;
+  fetch(webAppURL,{
+    method:'POST',
+    body: JSON.stringify({adminPass: pass, clearAll: true}),
+    headers:{'Content-Type':'application/json'}
+  })
+  .then(res=>res.json())
+  .then(data=>{
+    if(data.status==='cleared'){alert("전체 기록이 초기화되었습니다."); loadLeaderboard();}
+    else{alert("비밀번호 틀렸습니다.");}
+  });
+}
+
+// 시작 시 랭킹 로드
+window.onload = loadLeaderboard;
+</script>
+</body>
+</html>
